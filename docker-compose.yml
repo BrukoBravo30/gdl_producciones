@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # 1. Base de Datos Oculta
+  mongodb:
+    image: mongo:6.0
+    container_name: gdl_mongo
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - gdl_network
+    # Sin puertos expuestos al host = Inmune a ataques externos directos
+
+  # 2. API Segura
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gdl_backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/${MONGO_DB_NAME}?authSource=admin
+      - JWT_SECRET=${JWT_SECRET}
+      - PORT=${PORT}
+    depends_on:
+      - mongodb
+    networks:
+      - gdl_network
+    volumes:
+      - ./backend:/app # Sincroniza tu código local con el contenedor en tiempo real
+      - /app/node_modules
+      - uploads_data:/app/uploads
+  # 3. Interfaz de Usuario
+  frontend:
+    build: 
+      context: ./frontend
+    container_name: gdl_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - gdl_network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+
+volumes:
+  mongo_data:
+  uploads_data:
+
+networks:
+  gdl_network:
+    driver: bridge
